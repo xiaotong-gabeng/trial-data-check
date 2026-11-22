@@ -35,7 +35,25 @@ Line 7: expected exactly 4 comma-separated fields
 Rows: 6 | Valid: 2 | Invalid: 4 | Issues: 7
 ```
 
-## Input format
+## Check a Reaction Time Lab export
+
+The same command accepts both CSV exports from [Reaction Time Lab](https://github.com/xiaotong-gabeng/reaction-time-lab). Use the exact exported header. The checker recognizes the original four-column format, the nine-column shape task, and the thirteen-column spatial rotation task.
+
+```powershell
+.\build\trialcheck.exe .\samples\reaction-time-trials.csv
+.\build\trialcheck.exe .\samples\spatial-rotation-trials.csv
+```
+
+Both files contain 24 synthetic trials from the lab's example datasets. A timeout, an interruption, a wrong key, or an early response can be a valid record. The tool checks whether the exported fields agree. In particular:
+
+- Trial numbers must be positive and unique within the file. The condition must agree with the expected F or J key, and fixation must be between 550 and 950 ms.
+- Completed responses require a key and a time within the task's response window. The expected and observed keys establish whether the outcome is correct. Timeouts and interruptions require blank response fields and the corresponding correctness and eligibility values.
+- The browser sets its 100 ms eligibility flag before rounding the exported reaction time. A displayed value of exactly 100 ms therefore accepts either eligibility flag for a correct response.
+- Spatial rows also validate the allowed angles, signed turns, reference orientations, and pattern identifiers.
+
+Exit code 0 confirms that all rows meet the export schema and consistency rules. It does not establish analytically usable data or validate the number and balance of trials in an experimental session. After validation, use the lab's Python script to summarize the results.
+
+## Original four-column format
 
 The first line must be `record_id,condition,reaction_ms,correct`, followed by at least one row. Fields use plain commas in a fixed four-column format. Quoted values, multiline fields, and surrounding whitespace are outside this schema. LF, CRLF, a leading UTF-8 BOM, and a final row without a newline are accepted. Blank data lines are reported as malformed rows.
 

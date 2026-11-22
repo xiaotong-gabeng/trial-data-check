@@ -46,10 +46,32 @@ check_run("empty file" 2 "" "Cannot read CSV header.\n" "${TEST_DIR}/empty.csv")
 file(WRITE "${TEST_DIR}/header_only.csv" "${csv_header}\n")
 check_run("header only" 2 "" "CSV input contains no data rows.\n" "${TEST_DIR}/header_only.csv")
 file(WRITE "${TEST_DIR}/bad_header.csv" "wrong,header\n")
-check_run("invalid header" 2 "" "Invalid CSV header. Expected: ${csv_header}\n"
+check_run("invalid header" 2 "" "Invalid CSV header. Expected a supported trial format.\n"
     "${TEST_DIR}/bad_header.csv")
 
 check_run("missing file" 2 "" "Cannot open input file: ${TEST_DIR}/not_found.csv\n"
     "${TEST_DIR}/not_found.csv")
 check_run("missing arguments" 2 "" "Usage: trialcheck <trials.csv>\n")
 check_run("help" 0 "Usage: trialcheck <trials.csv>\n" "" "--help")
+
+set(shape_header "trial,condition,fixation_ms,expected_key,response_key,reaction_ms,outcome,correct,valid_for_rt")
+set(rotation_header "trial,condition,angle_deg,rotation_deg,reference_deg,shape_id,fixation_ms,expected_key,response_key,reaction_ms,outcome,correct,valid_for_rt")
+set(clean_browser "Rows: 24 | Valid: 24 | Invalid: 0 | Issues: 0\n")
+check_run("shape export including an early correct trial, a timeout and an interruption" 0
+    "${clean_browser}" "" "${SAMPLE_DIR}/reaction-time-trials.csv")
+check_run("rotation export including both 90 degree directions" 0
+    "${clean_browser}" "" "${SAMPLE_DIR}/spatial-rotation-trials.csv")
+
+file(WRITE "${TEST_DIR}/rounding.csv" "${shape_header}\n1,circle,550,F,F,100,correct,1,0\n2,square,950,J,J,100,correct,1,1\n3,circle,550,F,F,1600,correct,1,1\n")
+check_run("eligibility rounding boundary and response window" 0
+    "Rows: 3 | Valid: 3 | Invalid: 0 | Issues: 0\n" "" "${TEST_DIR}/rounding.csv")
+
+file(WRITE "${TEST_DIR}/response-errors.csv"
+    "${shape_header}\n1,circle,620,F,F,99.9,correct,1,1\n01,square,620,J,,122,timeout,0,0\n3,circle,620,F,J,120,correct,1,1\n4,square,620,J,J,1600.1,correct,1,1\n")
+set(response_report "Line 2: valid_for_rt does not match the outcome and reaction time\nLine 3: duplicate trial\nLine 3: timeout and interrupted trials require blank response_key and reaction_ms\nLine 4: outcome does not match expected_key and response_key\nLine 5: reaction_ms must be a nonnegative time within the task response window\nRows: 4 | Valid: 0 | Invalid: 4 | Issues: 5\n")
+check_run("shape rows with contradictory data" 1 "${response_report}" "" "${TEST_DIR}/response-errors.csv")
+
+file(WRITE "${TEST_DIR}/rotation-errors.csv"
+    "${rotation_header}\n1,mirror,90,180,45,4,620,F,,,interrupted,0,1\n2,same,0,0,0\n")
+set(rotation_report "Line 2: rotation_deg must match angle_deg and the allowed signed turns\nLine 2: reference_deg must be 0, 90, 180, or 270\nLine 2: shape_id must be 1, 2, or 3\nLine 2: expected_key must match the condition\nLine 2: correct and valid_for_rt do not match the no-response outcome\nLine 3: expected exactly 13 comma-separated fields\nRows: 2 | Valid: 0 | Invalid: 2 | Issues: 6\n")
+check_run("rotation rows with angle or interruption errors" 1 "${rotation_report}" "" "${TEST_DIR}/rotation-errors.csv")
