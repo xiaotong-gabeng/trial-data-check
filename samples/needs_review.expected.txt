@@ -1,0 +1,8 @@
+Line 3: duplicate record_id
+Line 3: reaction_ms must be between 100 and 3000
+Line 4: condition is missing
+Line 4: reaction_ms must be an integer
+Line 4: correct must be 0 or 1
+Line 5: record_id is missing
+Line 7: expected exactly 4 comma-separated fields
+Rows: 6 | Valid: 2 | Invalid: 4 | Issues: 7

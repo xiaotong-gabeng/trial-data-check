@@ -1,0 +1,7 @@
+record_id,condition,reaction_ms,correct
+T-01,control,412,1
+T-01,treatment,95,1
+T-03,,bad,2
+,treatment,810,0
+T-05,control,521,1
+T-06,control,511
