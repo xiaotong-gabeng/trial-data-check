@@ -75,3 +75,9 @@ file(WRITE "${TEST_DIR}/rotation-errors.csv"
     "${rotation_header}\n1,mirror,90,180,45,4,620,F,,,interrupted,0,1\n2,same,0,0,0\n")
 set(rotation_report "Line 2: rotation_deg must match angle_deg and the allowed signed turns\nLine 2: reference_deg must be 0, 90, 180, or 270\nLine 2: shape_id must be 1, 2, or 3\nLine 2: expected_key must match the condition\nLine 2: correct and valid_for_rt do not match the no-response outcome\nLine 3: expected exactly 13 comma-separated fields\nRows: 2 | Valid: 0 | Invalid: 2 | Issues: 6\n")
 check_run("rotation rows with angle or interruption errors" 1 "${rotation_report}" "" "${TEST_DIR}/rotation-errors.csv")
+
+set(balanced_header "${rotation_header},key_mapping")
+file(WRITE "${TEST_DIR}/balanced.csv" "${balanced_header}\n1,same,90,-90,270,1,841,J,J,517,correct,1,1,same_j\n2,mirror,0,0,0,1,841,F,F,517,correct,1,1,same_j\n")
+check_run("reversed mapping" 0 "Rows: 2 | Valid: 2 | Invalid: 0 | Issues: 0\n" "" "${TEST_DIR}/balanced.csv")
+file(APPEND "${TEST_DIR}/balanced.csv" "3,same,90,90,90,1,841,F,F,517,correct,1,1,same_f\n")
+check_run("mixed mapping" 1 "Line 4: key_mapping must stay constant within a session\nRows: 3 | Valid: 2 | Invalid: 1 | Issues: 1\n" "" "${TEST_DIR}/balanced.csv")

@@ -16,7 +16,10 @@ constexpr std::string_view shape_header =
 constexpr std::string_view rotation_header =
     "trial,condition,angle_deg,rotation_deg,reference_deg,shape_id,fixation_ms,expected_key,"
     "response_key,reaction_ms,outcome,correct,valid_for_rt";
-using Fields = std::array<std::string_view, 13>;
+constexpr std::string_view balanced_header =
+    "trial,condition,angle_deg,rotation_deg,reference_deg,shape_id,fixation_ms,expected_key,"
+    "response_key,reaction_ms,outcome,correct,valid_for_rt,key_mapping";
+using Fields = std::array<std::string_view, 14>;
 constexpr std::string_view utf8_bom = "\xef\xbb\xbf";
 constexpr int min_reaction_ms = 100;
 constexpr int max_reaction_ms = 3000;
@@ -145,8 +148,21 @@ void validate_rotation(const Fields& fields, Flag flag)
 }
 
 template <class Flag>
-void validate_browser(const Fields& fields, bool spatial, std::unordered_set<std::string>& ids, Flag flag)
+void validate_browser(const Fields& fields, std::size_t count, std::unordered_set<std::string>& ids, std::string& mapping, Flag flag)
 {
+    const bool spatial = count >= 13;
+    std::string_view same_key = "F";
+    if (count == 14) {
+        const auto current = fields[13];
+        if (current != "same_f" && current != "same_j") {
+            flag("key_mapping must be same_f or same_j");
+        } else if (!mapping.empty() && mapping != current) {
+            flag("key_mapping must stay constant within a session");
+        } else {
+            mapping = current;
+        }
+        if (current == "same_j") same_key = "J";
+    }
     int trial = 0;
     if (!parse_int(fields[0], trial) || trial < 1) {
         flag("trial must be a positive integer");
@@ -177,7 +193,8 @@ void validate_browser(const Fields& fields, bool spatial, std::unordered_set<std
     const auto correct = fields[offset + 5];
     const auto eligible = fields[offset + 6];
     const bool key_valid = expected == "F" || expected == "J";
-    if (!key_valid || (condition == first && expected != "F") || (condition == second && expected != "J")) {
+    if (!key_valid || (condition == first && expected != same_key)
+        || (condition == second && expected == same_key)) {
         flag("expected_key must match the condition");
     }
 
@@ -230,13 +247,14 @@ int validate(std::istream& input, std::ostream& report, std::ostream& errors)
     if (line.compare(0, utf8_bom.size(), utf8_bom) == 0) {
         line.erase(0, utf8_bom.size());
     }
-    const auto count = line == header ? 4u : line == shape_header ? 9u : line == rotation_header ? 13u : 0u;
+    const auto count = line == header ? 4u : line == shape_header ? 9u : line == rotation_header ? 13u : line == balanced_header ? 14u : 0u;
     if (count == 0) {
         errors << "Invalid CSV header. Expected a supported trial format.\n";
         return input_error;
     }
 
     std::unordered_set<std::string> ids;
+    std::string mapping;
     std::size_t line_number = 1;
     std::size_t invalid_rows = 0;
     std::size_t issues = 0;
@@ -256,7 +274,7 @@ int validate(std::istream& input, std::ostream& report, std::ostream& errors)
             if (count == 4) {
                 validate_legacy(fields, ids, flag);
             } else {
-                validate_browser(fields, count == 13, ids, flag);
+                validate_browser(fields, count, ids, mapping, flag);
             }
         }
 

@@ -37,7 +37,7 @@ Rows: 6 | Valid: 2 | Invalid: 4 | Issues: 7
 
 ## Check a Reaction Time Lab export
 
-The same command accepts both CSV exports from [Reaction Time Lab](https://github.com/xiaotong-gabeng/reaction-time-lab). Use the exact exported header. The checker recognizes the original four-column format, the nine-column shape task, and the thirteen-column spatial rotation task.
+The same command accepts both CSV exports from [Reaction Time Lab](https://github.com/xiaotong-gabeng/reaction-time-lab). Use the exact exported header. The checker recognizes the original four-column format, the nine-column shape task, and spatial rotation exports with thirteen or fourteen columns. The fourteen-column format requires a consistent key mapping and checks each expected key against that mapping.
 
 ```powershell
 .\build\trialcheck.exe .\samples\reaction-time-trials.csv
