@@ -51,8 +51,10 @@ check_run("invalid header" 2 "" "Invalid CSV header. Expected a supported trial 
 
 check_run("missing file" 2 "" "Cannot open input file: ${TEST_DIR}/not_found.csv\n"
     "${TEST_DIR}/not_found.csv")
-check_run("missing arguments" 2 "" "Usage: trialcheck <trials.csv>\n")
-check_run("help" 0 "Usage: trialcheck <trials.csv>\n" "" "--help")
+set(usage "Usage: trialcheck [--complete-session] <trials.csv>\n")
+check_run("missing arguments" 2 "" "${usage}")
+check_run("missing session filename" 2 "" "${usage}" "--complete-session")
+check_run("help" 0 "${usage}" "" "--help")
 
 set(shape_header "trial,condition,fixation_ms,expected_key,response_key,reaction_ms,outcome,correct,valid_for_rt")
 set(rotation_header "trial,condition,angle_deg,rotation_deg,reference_deg,shape_id,fixation_ms,expected_key,response_key,reaction_ms,outcome,correct,valid_for_rt")
@@ -81,3 +83,25 @@ file(WRITE "${TEST_DIR}/balanced.csv" "${balanced_header}\n1,same,90,-90,270,1,8
 check_run("reversed mapping" 0 "Rows: 2 | Valid: 2 | Invalid: 0 | Issues: 0\n" "" "${TEST_DIR}/balanced.csv")
 file(APPEND "${TEST_DIR}/balanced.csv" "3,same,90,90,90,1,841,F,F,517,correct,1,1,same_f\n")
 check_run("mixed mapping" 1 "Line 4: key_mapping must stay constant within a session\nRows: 3 | Valid: 2 | Invalid: 1 | Issues: 1\n" "" "${TEST_DIR}/balanced.csv")
+
+set(complete_report "${clean_browser}Session: complete and balanced.\n")
+check_run("complete shape session" 0 "${complete_report}" ""
+    "--complete-session" "${SAMPLE_DIR}/reaction-time-trials.csv")
+check_run("complete historical rotation session" 0 "${complete_report}" ""
+    "--complete-session" "${SAMPLE_DIR}/spatial-rotation-trials.csv")
+check_run("legacy row schema has no session design" 2 ""
+    "--complete-session requires a Reaction Time Lab export.\n"
+    "--complete-session" "${SAMPLE_DIR}/clean.csv")
+check_run("short shape session passes row validation and fails completeness" 1
+    "Rows: 3 | Valid: 3 | Invalid: 0 | Issues: 0\nSession: expected trial IDs 1 through 24.\nSession: expected 12 circle and 12 square trials (found 2 circle, 1 square).\n"
+    "" "--complete-session" "${TEST_DIR}/rounding.csv")
+
+file(READ "${SAMPLE_DIR}/spatial-rotation-trials.csv" rotation_sample)
+string(REPLACE "1,same,90,-90,270," "1,same,90,90,0," unbalanced_rotation "${rotation_sample}")
+if("${unbalanced_rotation}" STREQUAL "${rotation_sample}")
+    message(FATAL_ERROR "The rotation sample changed. Update the balance regression fixture.")
+endif()
+file(WRITE "${TEST_DIR}/unbalanced-rotation.csv" "${unbalanced_rotation}")
+check_run("row-valid rotation with repeated orientation and biased direction" 1
+    "${clean_browser}Session: expected one trial per reference orientation for same at 90 degrees.\nSession: expected two +90 and two -90 turns for same.\n"
+    "" "--complete-session" "${TEST_DIR}/unbalanced-rotation.csv")

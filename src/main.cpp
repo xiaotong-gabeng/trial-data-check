@@ -25,6 +25,7 @@ constexpr int min_reaction_ms = 100;
 constexpr int max_reaction_ms = 3000;
 constexpr int invalid_records = 1;
 constexpr int input_error = 2;
+constexpr std::string_view usage = "Usage: trialcheck [--complete-session] <trials.csv>\n";
 
 void remove_carriage_return(std::string& line)
 {
@@ -236,7 +237,68 @@ void validate_browser(const Fields& fields, std::size_t count, std::unordered_se
     }
 }
 
-int validate(std::istream& input, std::ostream& report, std::ostream& errors)
+struct SessionDesign {
+    std::array<std::size_t, 2> shape_counts{};
+    std::array<std::array<std::array<std::size_t, 4>, 3>, 2> orientations{};
+    std::array<std::size_t, 2> counterclockwise{};
+
+    // Called only after the row's identifiers and angles have been validated.
+    void add(const Fields& fields, bool spatial)
+    {
+        if (!spatial) {
+            ++shape_counts[fields[1] == "square"];
+            return;
+        }
+        int angle = 0;
+        int reference = 0;
+        parse_int(fields[2], angle);
+        parse_int(fields[4], reference);
+        const std::size_t relation = fields[1] == "mirror";
+        ++orientations[relation][angle / 90][reference / 90];
+        if (angle == 90 && fields[3].front() == '-') {
+            ++counterclockwise[relation];
+        }
+    }
+
+    bool check(bool spatial, const std::unordered_set<std::string>& ids, std::ostream& report) const
+    {
+        bool complete = ids.size() == 24;
+        for (int trial = 1; complete && trial <= 24; ++trial) {
+            complete = ids.count(std::to_string(trial)) == 1;
+        }
+        if (!complete) {
+            report << "Session: expected trial IDs 1 through 24.\n";
+        }
+        if (!spatial) {
+            if (shape_counts != std::array<std::size_t, 2>{12, 12}) {
+                report << "Session: expected 12 circle and 12 square trials (found "
+                       << shape_counts[0] << " circle, " << shape_counts[1] << " square).\n";
+                return false;
+            }
+            return complete;
+        }
+
+        constexpr std::array relations{"same", "mirror"};
+        for (std::size_t relation = 0; relation < relations.size(); ++relation) {
+            for (std::size_t angle = 0; angle < orientations[relation].size(); ++angle) {
+                if (orientations[relation][angle] != std::array<std::size_t, 4>{1, 1, 1, 1}) {
+                    report << "Session: expected one trial per reference orientation for "
+                           << relations[relation] << " at " << angle * 90 << " degrees.\n";
+                    complete = false;
+                }
+            }
+            const auto& right_angle = orientations[relation][1];
+            const auto right_angle_count = right_angle[0] + right_angle[1] + right_angle[2] + right_angle[3];
+            if (right_angle_count != 4 || counterclockwise[relation] != 2) {
+                report << "Session: expected two +90 and two -90 turns for " << relations[relation] << ".\n";
+                complete = false;
+            }
+        }
+        return complete;
+    }
+};
+
+int validate(std::istream& input, std::ostream& report, std::ostream& errors, bool complete_session)
 {
     std::string line;
     if (!std::getline(input, line)) {
@@ -252,8 +314,13 @@ int validate(std::istream& input, std::ostream& report, std::ostream& errors)
         errors << "Invalid CSV header. Expected a supported trial format.\n";
         return input_error;
     }
+    if (complete_session && count == 4) {
+        errors << "--complete-session requires a Reaction Time Lab export.\n";
+        return input_error;
+    }
 
     std::unordered_set<std::string> ids;
+    SessionDesign session;
     std::string mapping;
     std::size_t line_number = 1;
     std::size_t invalid_rows = 0;
@@ -280,6 +347,8 @@ int validate(std::istream& input, std::ostream& report, std::ostream& errors)
 
         if (issues != previous_issues) {
             ++invalid_rows;
+        } else if (complete_session) {
+            session.add(fields, count >= 13);
         }
     }
 
@@ -295,7 +364,16 @@ int validate(std::istream& input, std::ostream& report, std::ostream& errors)
     const auto rows = line_number - 1;
     report << "Rows: " << rows << " | Valid: " << rows - invalid_rows
            << " | Invalid: " << invalid_rows << " | Issues: " << issues << '\n';
-    return invalid_rows > 0 ? invalid_records : 0;
+    if (invalid_rows > 0) {
+        return invalid_records;
+    }
+    if (complete_session) {
+        if (!session.check(count >= 13, ids, report)) {
+            return invalid_records;
+        }
+        report << "Session: complete and balanced.\n";
+    }
+    return 0;
 }
 
 }  // namespace
@@ -303,18 +381,20 @@ int validate(std::istream& input, std::ostream& report, std::ostream& errors)
 int main(int argc, char* argv[])
 {
     if (argc == 2 && std::string_view{argv[1]} == "--help") {
-        std::cout << "Usage: trialcheck <trials.csv>\n";
+        std::cout << usage;
         return 0;
     }
-    if (argc != 2) {
-        std::cerr << "Usage: trialcheck <trials.csv>\n";
+    const bool complete_session = argc == 3 && std::string_view{argv[1]} == "--complete-session";
+    if (!complete_session && (argc != 2 || std::string_view{argv[1]} == "--complete-session")) {
+        std::cerr << usage;
         return input_error;
     }
 
-    std::ifstream input{argv[1], std::ios::binary};
+    const auto filename = argv[complete_session ? 2 : 1];
+    std::ifstream input{filename, std::ios::binary};
     if (!input) {
-        std::cerr << "Cannot open input file: " << argv[1] << '\n';
+        std::cerr << "Cannot open input file: " << filename << '\n';
         return input_error;
     }
-    return validate(input, std::cout, std::cerr);
+    return validate(input, std::cout, std::cerr, complete_session);
 }

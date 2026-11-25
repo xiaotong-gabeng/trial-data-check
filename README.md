@@ -51,7 +51,15 @@ Both files contain 24 synthetic trials from the lab's example datasets. A timeou
 - The browser sets its 100 ms eligibility flag before rounding the exported reaction time. A displayed value of exactly 100 ms therefore accepts either eligibility flag for a correct response.
 - Spatial rows also validate the allowed angles, signed turns, reference orientations, and pattern identifiers.
 
-Exit code 0 confirms that all rows meet the export schema and consistency rules. It does not establish analytically usable data or validate the number and balance of trials in an experimental session. After validation, use the lab's Python script to summarize the results.
+To check that a recorded browser session also follows the task design, add `--complete-session`:
+
+```powershell
+.\build\trialcheck.exe --complete-session .\samples\spatial-rotation-trials.csv
+```
+
+The session check requires trial IDs 1 through 24. Shape sessions must have 12 trials per shape. For spatial rotation, each combination of relation and angle must contain one trial at each reference orientation (0°, 90°, 180°, and 270°). Each relation must have two +90° and two −90° turns. The check counts all recorded trials, including timeouts and interruptions. Session diagnostics follow the row summary, and a session-level failure returns exit code 1 even if every row is valid.
+
+Use the default command to check partial exports or custom trial schedules. After validation, use the lab's Python analysis to determine how many responses qualify and summarize performance.
 
 ## Original four-column format
 
@@ -69,7 +77,7 @@ The time range is an example rule for this project’s synthetic data. An actual
 | Exit code | Meaning |
 | --- | --- |
 | `0` | All rows passed, or help was requested |
-| `1` | At least one data row failed validation |
+| `1` | A data row failed validation or a requested session-design check failed |
 | `2` | Invalid usage, unreadable file, invalid header, or no data rows |
 
 Data diagnostics and the summary go to standard output. Input errors go to standard error.
