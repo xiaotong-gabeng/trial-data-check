@@ -1,5 +1,7 @@
 # Trial Data Check
 
+[![Build and test](https://github.com/xiaotong-gabeng/trial-data-check/actions/workflows/cmake.yml/badge.svg)](https://github.com/xiaotong-gabeng/trial-data-check/actions/workflows/cmake.yml)
+
 `trialcheck` is a C++17 command-line tool for checking simulated reaction-time experiment records before analysis. It reports malformed rows, missing fields, duplicate trial IDs, and values outside the project’s accepted format. Each diagnostic includes the physical file line number.
 
 ## Build and run
@@ -83,5 +85,7 @@ The time range is an example rule for this project’s synthetic data. An actual
 Data diagnostics and the summary go to standard output. Input errors go to standard error.
 
 ## Implementation and tests
+
+GitHub Actions builds the tool in Release mode and runs the existing CTest suite on Windows with MSVC and Linux with the runner's default C++ compiler. The workflow runs on pushes to `main`, pull requests, and manual requests. The status badge links to the logs for each platform. Tests cover output text and exit codes, malformed rows, supported export formats, reversed key mappings, and whole-session balance.
 
 The program reads one line at a time, uses `std::from_chars` for integer parsing, and tracks previously seen IDs in an `std::unordered_set`. Memory used for duplicate checks grows with the number of unique IDs. The CTest suite checks the exact output and exit code for clean and mixed samples, line endings, numeric edge cases, malformed input, and command-line usage.
